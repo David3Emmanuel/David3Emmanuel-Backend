@@ -6,6 +6,8 @@ const getPreviewPathname = (
   switch (uid) {
     case 'api::blog-post.blog-post':
       return slug ? `/blog/${slug}` : '/blog'
+    case 'api::project.project':
+      return slug ? `/projects/${slug}` : null
     default:
       return null
   }
