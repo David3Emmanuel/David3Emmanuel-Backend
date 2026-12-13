@@ -21,6 +21,18 @@ export interface SharedProjectFeature extends Struct.ComponentSchema {
   attributes: {};
 }
 
+export interface SharedProjectLink extends Struct.ComponentSchema {
+  collectionName: 'components_shared_project_links';
+  info: {
+    displayName: 'Project Link';
+    icon: 'link';
+  };
+  attributes: {
+    label: Schema.Attribute.String & Schema.Attribute.Required;
+    url: Schema.Attribute.String & Schema.Attribute.Required;
+  };
+}
+
 export interface SharedSocialLink extends Struct.ComponentSchema {
   collectionName: 'components_shared_social_links';
   info: {
@@ -51,6 +63,7 @@ declare module '@strapi/strapi' {
     export interface ComponentSchemas {
       'shared.coursework-group': SharedCourseworkGroup;
       'shared.project-feature': SharedProjectFeature;
+      'shared.project-link': SharedProjectLink;
       'shared.social-link': SharedSocialLink;
       'shared.tech-stack-item': SharedTechStackItem;
     }
