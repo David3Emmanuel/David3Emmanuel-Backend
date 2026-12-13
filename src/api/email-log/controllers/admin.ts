@@ -1,7 +1,7 @@
 import type { Core } from '@strapi/strapi'
 
 import { drain, sendLoggedEmail } from '../../../email/outbox'
-import { enqueuePostNewsletter } from '../../../email/newsletter'
+import { enqueueNewsletter, isNewsletterKind } from '../../../email/newsletter'
 import { testEmail } from '../../../email/templates'
 
 function strapi(): Core.Strapi {
@@ -34,7 +34,9 @@ export default {
       return ctx.badRequest('A real recipient address is required.')
     }
 
-    const siteUrl = (process.env.SITE_URL ?? 'https://www.davidemmanuel.dev').replace(/\/$/, '')
+    const siteUrl = (
+      process.env.SITE_URL ?? 'https://www.davidemmanuel.dev'
+    ).replace(/\/$/, '')
     const message = testEmail({ siteUrl })
 
     const result = await sendLoggedEmail(strapi(), {
@@ -49,30 +51,36 @@ export default {
     return ctx.send(result)
   },
 
-  /** Retry a post's newsletter after a failure, or repeat it with `resend`. */
+  /** Retry an entry's newsletter after a failure, or repeat it with `resend`. */
   async send(ctx: any) {
     if (!authorised(ctx)) {
       return ctx.unauthorized('Not allowed.')
     }
 
-    const slug = String(ctx.request.body?.slug ?? '').trim()
-    if (!slug) {
-      return ctx.badRequest('A post slug is required.')
+    const type = ctx.request.body?.type ?? 'post'
+    if (!isNewsletterKind(type)) {
+      return ctx.badRequest('The type must be post or project.')
     }
 
-    const post = (await strapi().db.query('api::blog-post.blog-post').findOne({
+    const slug = String(ctx.request.body?.slug ?? '').trim()
+    if (!slug) {
+      return ctx.badRequest('A slug is required.')
+    }
+
+    const uid =
+      type === 'post' ? 'api::blog-post.blog-post' : 'api::project.project'
+    const entry = (await strapi().db.query(uid).findOne({
       where: { slug },
     })) as { documentId: string } | null
 
-    if (!post) {
-      return ctx.notFound('Post not found.')
+    if (!entry) {
+      return ctx.notFound('Entry not found.')
     }
 
-    const result = await enqueuePostNewsletter(strapi(), post.documentId, {
+    const result = await enqueueNewsletter(strapi(), type, entry.documentId, {
       resend: ctx.request.body?.resend === true,
     })
 
     return ctx.send(result)
   },
 }
-

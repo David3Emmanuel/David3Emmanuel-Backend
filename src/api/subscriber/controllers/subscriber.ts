@@ -1,11 +1,14 @@
 import { randomBytes } from 'node:crypto'
 import type { Core } from '@strapi/strapi'
 
-import { siteUrl } from '../../../email/newsletter'
+import { isNewsletterKind, siteUrl } from '../../../email/newsletter'
+import { esc } from '../../../email/layout'
 import { sendLoggedEmail } from '../../../email/outbox'
+import type { NewsletterProject } from '../../../email/project-links'
 import {
   confirmationEmail,
   newsletterPostEmail,
+  projectLaunchEmail,
   type NewsletterPost,
 } from '../../../email/templates'
 import { isFromWebsite } from '../../../utils/preview-secret'
@@ -216,30 +219,40 @@ export default {
       return ctx.unauthorized('Not allowed.')
     }
 
-    const slug = String(ctx.query?.slug ?? '')
-    const post = (await strapi()
-      .db.query('api::blog-post.blog-post')
-      .findOne({
-        where: { slug },
-        populate: ['coverImage', 'categories'],
-      })) as (NewsletterPost & { excerpt?: string }) | null
-
-    if (!post) {
-      return ctx.notFound('Post not found.')
+    const type = ctx.query?.type ?? 'post'
+    if (!isNewsletterKind(type)) {
+      return ctx.badRequest('The type must be post or project.')
     }
 
-    const message = newsletterPostEmail(post, {
+    const isPost = type === 'post'
+    const entry = await strapi()
+      .db.query(isPost ? 'api::blog-post.blog-post' : 'api::project.project')
+      .findOne({
+        where: { slug: String(ctx.query?.slug ?? '') },
+        populate: isPost
+          ? ['coverImage', 'categories']
+          : ['image', 'liveLinks'],
+      })
+
+    if (!entry) {
+      return ctx.notFound('Entry not found.')
+    }
+
+    const options = {
       siteUrl: siteUrl(),
       unsubscribeUrl: `${siteUrl()}/newsletter/unsubscribe?token=preview`,
-    })
+    }
+    const message = isPost
+      ? newsletterPostEmail(entry as NewsletterPost, options)
+      : projectLaunchEmail(entry as NewsletterProject, options)
 
     ctx.type = 'text/html; charset=utf-8'
     return ctx.send(`<!doctype html><html><body style="margin:0;padding:24px;background:#eef1f5">
       <div style="max-width:640px;margin:0 auto 16px auto;font:13px/1.5 system-ui">
-        <strong>Subject:</strong> ${message.subject}
+        <strong>Subject:</strong> ${esc(message.subject)}
       </div>
       <iframe style="width:100%;max-width:640px;height:900px;border:1px solid #ccc;background:#fff;display:block;margin:0 auto"
-        srcdoc="${message.html.replace(/"/g, '&quot;')}"></iframe>
+        srcdoc="${esc(message.html)}"></iframe>
     </body></html>`)
   },
 }

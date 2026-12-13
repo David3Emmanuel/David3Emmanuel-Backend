@@ -912,6 +912,10 @@ export interface ApiProjectProject extends Struct.CollectionTypeSchema {
       'api::project.project'
     > &
       Schema.Attribute.Private;
+    newsletterEnqueueError: Schema.Attribute.Text & Schema.Attribute.Private;
+    newsletterQueuedAt: Schema.Attribute.DateTime & Schema.Attribute.Private;
+    newsletterRecipientCount: Schema.Attribute.Integer &
+      Schema.Attribute.Private;
     order: Schema.Attribute.Integer;
     package: Schema.Attribute.String;
     paper: Schema.Attribute.String;

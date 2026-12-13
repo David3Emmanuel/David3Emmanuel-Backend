@@ -1,7 +1,7 @@
 import type { Core } from '@strapi/strapi';
 
 import { drain } from './email/outbox';
-import { markExistingPostsAsSent, registerNewsletter } from './email/newsletter';
+import { markExistingAsSent, registerNewsletter } from './email/newsletter';
 
 function startDrainLoop(strapi: Core.Strapi) {
   const minutes = Number(process.env.EMAIL_DRAIN_INTERVAL_MINUTES ?? 5);
@@ -45,7 +45,7 @@ export default {
    * run jobs, or perform some special logic.
    */
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
-    await markExistingPostsAsSent(strapi);
+    await markExistingAsSent(strapi);
     registerNewsletter(strapi);
     startDrainLoop(strapi);
   },
