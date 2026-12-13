@@ -24,6 +24,7 @@ export default [
   'strapi::cors',
   'strapi::poweredBy',
   'strapi::query',
+  'global::protect-drafts',
   'strapi::body',
   'strapi::session',
   'strapi::favicon',
