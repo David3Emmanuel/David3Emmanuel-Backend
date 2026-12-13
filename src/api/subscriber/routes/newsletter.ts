@@ -1,5 +1,6 @@
 export default {
   type: 'content-api',
+  // Confirm and unsubscribe are POST only: email scanners open links by themselves.
   routes: [
     {
       method: 'POST',
@@ -8,21 +9,9 @@ export default {
       config: { auth: false, policies: [] },
     },
     {
-      method: 'GET',
-      path: '/newsletter/confirm',
-      handler: 'subscriber.confirm',
-      config: { auth: false, policies: [] },
-    },
-    {
       method: 'POST',
       path: '/newsletter/confirm',
       handler: 'subscriber.confirm',
-      config: { auth: false, policies: [] },
-    },
-    {
-      method: 'GET',
-      path: '/newsletter/unsubscribe',
-      handler: 'subscriber.unsubscribe',
       config: { auth: false, policies: [] },
     },
     {

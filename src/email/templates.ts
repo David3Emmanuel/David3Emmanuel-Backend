@@ -63,7 +63,7 @@ export function confirmationEmail(options: { confirmUrl: string; siteUrl: string
   const siteUrl = origin(options.siteUrl)
 
   const { html, text } = renderEmail({
-    preheader: 'One click and you are on the list.',
+    preheader: 'Confirm your address and you are on the list.',
     heading: 'Confirm your subscription',
     paragraphs: [
       'Someone asked to get new posts from my blog by email. If that was you, confirm below and you will get one email each time I publish.',
