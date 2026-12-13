@@ -904,6 +904,7 @@ export interface ApiProjectProject extends Struct.CollectionTypeSchema {
     features: Schema.Attribute.JSON;
     github: Schema.Attribute.String;
     image: Schema.Attribute.Media<'images'>;
+    installCommand: Schema.Attribute.String;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -911,9 +912,12 @@ export interface ApiProjectProject extends Struct.CollectionTypeSchema {
     > &
       Schema.Attribute.Private;
     order: Schema.Attribute.Integer;
+    package: Schema.Attribute.String;
+    paper: Schema.Attribute.String;
+    preprint: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
     role: Schema.Attribute.String;
-    slug: Schema.Attribute.UID;
+    slug: Schema.Attribute.UID<'title'>;
     status: Schema.Attribute.String;
     techStack: Schema.Attribute.JSON;
     timeline: Schema.Attribute.String;
@@ -921,6 +925,8 @@ export interface ApiProjectProject extends Struct.CollectionTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    video: Schema.Attribute.String;
+    writeUp: Schema.Attribute.Relation<'oneToOne', 'api::blog-post.blog-post'>;
   };
 }
 
