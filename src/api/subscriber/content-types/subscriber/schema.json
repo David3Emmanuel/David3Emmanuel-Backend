@@ -16,7 +16,7 @@
       "unique": true,
       "private": true
     },
-    "status": {
+    "subscriptionStatus": {
       "type": "enumeration",
       "enum": ["pending", "confirmed", "unsubscribed"],
       "default": "pending",

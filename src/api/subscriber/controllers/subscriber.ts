@@ -1,33 +1,49 @@
 import { randomBytes } from 'node:crypto'
 import type { Core } from '@strapi/strapi'
 
+import { siteUrl } from '../../../email/newsletter'
 import { sendLoggedEmail } from '../../../email/outbox'
-import { confirmationEmail, newsletterPostEmail, type NewsletterPost } from '../../../email/templates'
+import {
+  confirmationEmail,
+  newsletterPostEmail,
+  type NewsletterPost,
+} from '../../../email/templates'
+import { isFromWebsite } from '../../../utils/preview-secret'
 
 const SUBSCRIBER_UID = 'api::subscriber.subscriber'
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
-const attempts = new Map<string, number[]>()
+const HOUR_MS = 60 * 60 * 1000
+const SIGNUPS_PER_VISITOR = 5
+const EMAILS_PER_ADDRESS = 3
 
-function siteUrl(): string {
-  return (process.env.SITE_URL ?? 'https://www.davidemmanuel.dev').replace(/\/$/, '')
-}
+const attempts = new Map<string, number[]>()
 
 function strapi(): Core.Strapi {
   return (globalThis as unknown as { strapi: Core.Strapi }).strapi
 }
 
-function allow(ip: string): boolean {
+/** At most `limit` calls an hour for each key. */
+function allow(key: string, limit: number): boolean {
   const now = Date.now()
-  const windowStart = now - 60 * 60 * 1000
-  const recent = (attempts.get(ip) ?? []).filter((at) => at > windowStart)
-  if (recent.length >= 5) {
-    attempts.set(ip, recent)
-    return false
+  for (const [other, times] of attempts) {
+    if (times[times.length - 1] <= now - HOUR_MS) attempts.delete(other)
   }
-  recent.push(now)
-  attempts.set(ip, recent)
+
+  const recent = (attempts.get(key) ?? []).filter((at) => at > now - HOUR_MS)
+  if (recent.length >= limit) return false
+
+  attempts.set(key, [...recent, now])
   return true
+}
+
+/**
+ * Sign-ups arrive from the website's server, which passes on the visitor's
+ * address. Anyone else could claim any address, so theirs is ignored.
+ */
+function visitorIp(ctx: any): string {
+  const forwarded = isFromWebsite(ctx) ? ctx.get('x-client-ip') : ''
+  return String(forwarded || ctx.request.ip || 'unknown').slice(0, 64)
 }
 
 function newToken() {
@@ -50,27 +66,32 @@ export default {
       return ctx.send({ status: 'pending' })
     }
 
-    const email = String(body.email ?? '').trim().toLowerCase()
+    const email = String(body.email ?? '')
+      .trim()
+      .toLowerCase()
 
     if (!EMAIL_RE.test(email) || email.length > 254) {
-      return ctx.badRequest({ error: 'Enter a valid email address.' })
+      return ctx.badRequest('Enter a valid email address.')
     }
 
-    const ip = String(ctx.request.ip ?? 'unknown')
-    if (!allow(ip)) {
-      return ctx.tooManyRequests({ error: 'Too many attempts. Try again later.' })
+    if (!allow(`ip:${visitorIp(ctx)}`, SIGNUPS_PER_VISITOR)) {
+      return ctx.tooManyRequests('Too many attempts. Try again later.')
     }
 
     const subscribers = strapi().db.query(SUBSCRIBER_UID)
     const existing = (await subscribers.findOne({ where: { email } })) as {
       id: number
       documentId: string
-      status: string
+      subscriptionStatus: string
       unsubscribeToken: string | null
     } | null
 
-    if (existing?.status === 'confirmed') {
-      return ctx.send({ status: 'confirmed' })
+    // Also stops repeated sign-ups from flooding someone else's inbox.
+    if (
+      existing?.subscriptionStatus === 'confirmed' ||
+      !allow(`email:${email}`, EMAILS_PER_ADDRESS)
+    ) {
+      return ctx.send({ status: 'pending' })
     }
 
     const confirmToken = newToken()
@@ -81,7 +102,7 @@ export default {
       await subscribers.update({
         where: { id: existing.id },
         data: {
-          status: 'pending',
+          subscriptionStatus: 'pending',
           confirmToken,
           unsubscribeToken,
           source,
@@ -93,7 +114,7 @@ export default {
       await subscribers.create({
         data: {
           email,
-          status: 'pending',
+          subscriptionStatus: 'pending',
           confirmToken,
           unsubscribeToken,
           source,
@@ -116,31 +137,41 @@ export default {
         listUnsubscribeUrl: `${siteUrl()}/newsletter/unsubscribe?token=${unsubscribeToken}`,
       })
     } catch (error) {
-      strapi().log.error(`[newsletter] could not queue confirmation: ${String(error)}`)
+      strapi().log.error(
+        `[newsletter] could not queue confirmation: ${String(error)}`,
+      )
     }
 
     return ctx.send({ status: 'pending' })
   },
 
   async confirm(ctx: any) {
-    const token = String(ctx.query?.token ?? '')
+    const token = String(ctx.query?.token ?? ctx.request.body?.token ?? '')
     if (!token) {
-      return ctx.badRequest({ error: 'Missing token.' })
+      return ctx.badRequest('Missing token.')
     }
 
-    const subscriber = (await strapi().db.query(SUBSCRIBER_UID).findOne({
-      where: { confirmToken: token },
-    })) as { id: number; status: string } | null
+    const subscriber = (await strapi()
+      .db.query(SUBSCRIBER_UID)
+      .findOne({
+        where: { confirmToken: token },
+      })) as { id: number; subscriptionStatus: string } | null
 
     if (!subscriber) {
-      return ctx.notFound({ error: 'This link is not valid.' })
+      return ctx.notFound('This link is not valid.')
     }
 
-    if (subscriber.status !== 'confirmed') {
-      await strapi().db.query(SUBSCRIBER_UID).update({
-        where: { id: subscriber.id },
-        data: { status: 'confirmed', confirmedAt: new Date(), unsubscribedAt: null },
-      })
+    if (subscriber.subscriptionStatus !== 'confirmed') {
+      await strapi()
+        .db.query(SUBSCRIBER_UID)
+        .update({
+          where: { id: subscriber.id },
+          data: {
+            subscriptionStatus: 'confirmed',
+            confirmedAt: new Date(),
+            unsubscribedAt: null,
+          },
+        })
     }
 
     return ctx.send({ status: 'confirmed' })
@@ -149,22 +180,29 @@ export default {
   async unsubscribe(ctx: any) {
     const token = String(ctx.query?.token ?? ctx.request.body?.token ?? '')
     if (!token) {
-      return ctx.badRequest({ error: 'Missing token.' })
+      return ctx.badRequest('Missing token.')
     }
 
-    const subscriber = (await strapi().db.query(SUBSCRIBER_UID).findOne({
-      where: { unsubscribeToken: token },
-    })) as { id: number; status: string } | null
+    const subscriber = (await strapi()
+      .db.query(SUBSCRIBER_UID)
+      .findOne({
+        where: { unsubscribeToken: token },
+      })) as { id: number; subscriptionStatus: string } | null
 
     if (!subscriber) {
-      return ctx.notFound({ error: 'This link is not valid.' })
+      return ctx.notFound('This link is not valid.')
     }
 
-    if (subscriber.status !== 'unsubscribed') {
-      await strapi().db.query(SUBSCRIBER_UID).update({
-        where: { id: subscriber.id },
-        data: { status: 'unsubscribed', unsubscribedAt: new Date() },
-      })
+    if (subscriber.subscriptionStatus !== 'unsubscribed') {
+      await strapi()
+        .db.query(SUBSCRIBER_UID)
+        .update({
+          where: { id: subscriber.id },
+          data: {
+            subscriptionStatus: 'unsubscribed',
+            unsubscribedAt: new Date(),
+          },
+        })
     }
 
     return ctx.send({ status: 'unsubscribed' })
@@ -175,17 +213,19 @@ export default {
     const key = String(ctx.query?.key ?? '')
     const adminKey = process.env.EMAIL_ADMIN_KEY
     if (!adminKey || key !== adminKey) {
-      return ctx.unauthorized({ error: 'Not allowed.' })
+      return ctx.unauthorized('Not allowed.')
     }
 
     const slug = String(ctx.query?.slug ?? '')
-    const post = (await strapi().db.query('api::blog-post.blog-post').findOne({
-      where: { slug },
-      populate: ['coverImage', 'categories'],
-    })) as (NewsletterPost & { excerpt?: string }) | null
+    const post = (await strapi()
+      .db.query('api::blog-post.blog-post')
+      .findOne({
+        where: { slug },
+        populate: ['coverImage', 'categories'],
+      })) as (NewsletterPost & { excerpt?: string }) | null
 
     if (!post) {
-      return ctx.notFound({ error: 'Post not found.' })
+      return ctx.notFound('Post not found.')
     }
 
     const message = newsletterPostEmail(post, {
@@ -203,5 +243,3 @@ export default {
     </body></html>`)
   },
 }
-
-

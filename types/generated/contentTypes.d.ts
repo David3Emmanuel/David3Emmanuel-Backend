@@ -1004,7 +1004,7 @@ export interface ApiSubscriberSubscriber extends Struct.CollectionTypeSchema {
       Schema.Attribute.Private;
     publishedAt: Schema.Attribute.DateTime;
     source: Schema.Attribute.String;
-    status: Schema.Attribute.Enumeration<
+    subscriptionStatus: Schema.Attribute.Enumeration<
       ['pending', 'confirmed', 'unsubscribed']
     > &
       Schema.Attribute.Required &

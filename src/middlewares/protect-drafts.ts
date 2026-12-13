@@ -1,8 +1,6 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
-
 import type { Core } from '@strapi/strapi'
 
-const digest = (value: string) => createHash('sha256').update(value).digest()
+import { isFromWebsite } from '../utils/preview-secret'
 
 /**
  * Strapi lets anyone who can read published entries read drafts too, by adding
@@ -25,9 +23,7 @@ export default (
       return next()
     }
 
-    const secret = process.env.PREVIEW_SECRET
-    const given = ctx.get('x-preview-secret')
-    if (!secret || !given || !timingSafeEqual(digest(given), digest(secret))) {
+    if (!isFromWebsite(ctx)) {
       return ctx.forbidden('Drafts are not public')
     }
 

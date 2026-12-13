@@ -14,6 +14,12 @@ export default {
       config: { auth: false, policies: [] },
     },
     {
+      method: 'POST',
+      path: '/newsletter/confirm',
+      handler: 'subscriber.confirm',
+      config: { auth: false, policies: [] },
+    },
+    {
       method: 'GET',
       path: '/newsletter/unsubscribe',
       handler: 'subscriber.unsubscribe',
