@@ -1,54 +1,7 @@
 import type { Core } from '@strapi/strapi';
 
 import { drain } from './email/outbox';
-import { enqueuePostNewsletter, newsletterDisabled } from './email/newsletter';
-
-const POST_UID = 'api::blog-post.blog-post';
-
-const inFlight = new Set<string>();
-
-function queueForPost(strapi: Core.Strapi, postId: number) {
-  const key = String(postId);
-  if (inFlight.has(key)) return;
-  inFlight.add(key);
-
-  enqueuePostNewsletter(strapi, postId)
-    .then((result) => {
-      if (result.queued > 0) {
-        void drain(strapi).catch((error) =>
-          strapi.log.error(`[newsletter] drain failed: ${String(error)}`)
-        );
-      }
-    })
-    .catch((error) => {
-      const message = error instanceof Error ? error.message : String(error);
-      strapi.log.error(`[newsletter] could not queue post ${postId}: ${message}`);
-      void strapi.db
-        .query(POST_UID)
-        .update({ where: { id: postId }, data: { newsletterEnqueueError: message } })
-        .catch(() => undefined);
-    })
-    .finally(() => inFlight.delete(key));
-}
-
-function registerNewsletterLifecycle(strapi: Core.Strapi) {
-  const idOf = (event: any): number | undefined =>
-    event?.result?.id ?? event?.params?.where?.id ?? event?.params?.data?.id
-
-  strapi.db.lifecycles.subscribe({
-    models: [POST_UID],
-    afterCreate(event: any) {
-      if (newsletterDisabled()) return;
-      const id = idOf(event);
-      if (id) queueForPost(strapi, id);
-    },
-    afterUpdate(event: any) {
-      if (newsletterDisabled()) return;
-      const id = idOf(event);
-      if (id) queueForPost(strapi, id);
-    },
-  });
-}
+import { markExistingPostsAsSent, registerNewsletter } from './email/newsletter';
 
 function startDrainLoop(strapi: Core.Strapi) {
   const minutes = Number(process.env.EMAIL_DRAIN_INTERVAL_MINUTES ?? 5);
@@ -92,7 +45,8 @@ export default {
    * run jobs, or perform some special logic.
    */
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
-    registerNewsletterLifecycle(strapi);
+    await markExistingPostsAsSent(strapi);
+    registerNewsletter(strapi);
     startDrainLoop(strapi);
   },
 };

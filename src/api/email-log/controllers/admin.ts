@@ -17,7 +17,7 @@ function authorised(ctx: any): boolean {
 export default {
   async drain(ctx: any) {
     if (!authorised(ctx)) {
-      return ctx.unauthorized({ error: 'Not allowed.' })
+      return ctx.unauthorized('Not allowed.')
     }
 
     const result = await drain(strapi())
@@ -26,12 +26,12 @@ export default {
 
   async test(ctx: any) {
     if (!authorised(ctx)) {
-      return ctx.unauthorized({ error: 'Not allowed.' })
+      return ctx.unauthorized('Not allowed.')
     }
 
     const to = String(ctx.request.body?.to ?? '').trim()
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)) {
-      return ctx.badRequest({ error: 'A real recipient address is required.' })
+      return ctx.badRequest('A real recipient address is required.')
     }
 
     const siteUrl = (process.env.SITE_URL ?? 'https://www.davidemmanuel.dev').replace(/\/$/, '')
@@ -49,27 +49,26 @@ export default {
     return ctx.send(result)
   },
 
-  /** Re-enqueue a post's newsletter after a failure, outside the publish window. */
+  /** Retry a post's newsletter after a failure, or repeat it with `resend`. */
   async send(ctx: any) {
     if (!authorised(ctx)) {
-      return ctx.unauthorized({ error: 'Not allowed.' })
+      return ctx.unauthorized('Not allowed.')
     }
 
     const slug = String(ctx.request.body?.slug ?? '').trim()
     if (!slug) {
-      return ctx.badRequest({ error: 'A post slug is required.' })
+      return ctx.badRequest('A post slug is required.')
     }
 
     const post = (await strapi().db.query('api::blog-post.blog-post').findOne({
       where: { slug },
-    })) as { id: number } | null
+    })) as { documentId: string } | null
 
     if (!post) {
-      return ctx.notFound({ error: 'Post not found.' })
+      return ctx.notFound('Post not found.')
     }
 
-    const result = await enqueuePostNewsletter(strapi(), post.id, {
-      force: true,
+    const result = await enqueuePostNewsletter(strapi(), post.documentId, {
       resend: ctx.request.body?.resend === true,
     })
 
