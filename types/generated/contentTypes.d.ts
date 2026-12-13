@@ -905,6 +905,7 @@ export interface ApiProjectProject extends Struct.CollectionTypeSchema {
     github: Schema.Attribute.String;
     image: Schema.Attribute.Media<'images'>;
     installCommand: Schema.Attribute.String;
+    liveLinks: Schema.Attribute.Component<'shared.project-link', true>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',

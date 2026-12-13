@@ -21,6 +21,11 @@
     "demo": {
       "type": "string"
     },
+    "liveLinks": {
+      "type": "component",
+      "component": "shared.project-link",
+      "repeatable": true
+    },
     "github": {
       "type": "string"
     },
