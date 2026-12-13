@@ -1,4 +1,4 @@
-export default [
+export default ({ env }) => [
   'strapi::logger',
   'strapi::errors',
   {
@@ -21,7 +21,14 @@ export default [
       },
     },
   },
-  'strapi::cors',
+  {
+    // Only the website may call Strapi from a browser. The default allows any
+    // site, including the demos that share this domain with the admin.
+    name: 'strapi::cors',
+    config: {
+      origin: [new URL(env('CLIENT_URL', 'http://localhost:5173')).origin],
+    },
+  },
   'strapi::poweredBy',
   'strapi::query',
   'global::protect-drafts',
