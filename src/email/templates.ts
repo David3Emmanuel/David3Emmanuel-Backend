@@ -41,7 +41,6 @@ export function newsletterPostEmail(
 ) {
   const siteUrl = origin(options.siteUrl)
   const cta = trackedUrl(siteUrl, 'blog', post.slug, 'cta')
-  const web = trackedUrl(siteUrl, 'blog', post.slug, 'read-in-browser')
   const categories = (post.categories ?? [])
     .map((category) => category.name)
     .filter(Boolean)
@@ -60,7 +59,6 @@ export function newsletterPostEmail(
         : []),
     ],
     cta: { label: 'Read the post', url: cta },
-    secondaryLink: { label: 'Read it in the browser →', url: web },
     imageUrl: post.coverImage?.url ?? undefined,
     footerNote: SUBSCRIBED_NOTE,
     unsubscribeUrl: options.unsubscribeUrl,
