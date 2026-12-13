@@ -58,9 +58,6 @@
       "type": "enumeration",
       "enum": ["ai-ml", "fullstack", "tools", "research"]
     },
-    "status": {
-      "type": "string"
-    },
     "featured": {
       "type": "boolean",
       "default": false

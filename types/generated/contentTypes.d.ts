@@ -919,7 +919,6 @@ export interface ApiProjectProject extends Struct.CollectionTypeSchema {
     publishedAt: Schema.Attribute.DateTime;
     role: Schema.Attribute.String;
     slug: Schema.Attribute.UID<'title'>;
-    status: Schema.Attribute.String;
     techStack: Schema.Attribute.JSON;
     timeline: Schema.Attribute.String;
     title: Schema.Attribute.String & Schema.Attribute.Required;
