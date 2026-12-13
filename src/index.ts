@@ -1,6 +1,5 @@
 import type { Core } from '@strapi/strapi';
 
-import { seed } from './seed';
 import { drain } from './email/outbox';
 import { enqueuePostNewsletter, newsletterDisabled } from './email/newsletter';
 
@@ -95,14 +94,5 @@ export default {
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
     registerNewsletterLifecycle(strapi);
     startDrainLoop(strapi);
-
-    if (process.env.SEED_ON_BOOT !== 'true') return;
-
-    try {
-      await seed({ strapi });
-    } catch (error) {
-      strapi.log.error('[seed] failed to write resume data');
-      strapi.log.error(error);
-    }
   },
 };
