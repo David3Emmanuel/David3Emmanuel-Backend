@@ -111,7 +111,7 @@ export async function deliverLogged(
 
   try {
     const result = await sendViaResend({
-      from: process.env.MAIL_FROM || 'David Emmanuel <newsletter@davidemmanuel.dev>',
+      from: process.env.MAIL_FROM || 'David Emmanuel <david@news.davidemmanuel.dev>',
       to: row.to,
       subject: row.subject ?? '',
       html: row.bodyHtml ?? '',
