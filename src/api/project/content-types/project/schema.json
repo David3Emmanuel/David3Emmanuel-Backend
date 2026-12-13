@@ -46,7 +46,8 @@
       "type": "integer"
     },
     "slug": {
-      "type": "uid"
+      "type": "uid",
+      "targetField": "title"
     },
     "category": {
       "type": "enumeration",
@@ -58,6 +59,26 @@
     "featured": {
       "type": "boolean",
       "default": false
+    },
+    "video": {
+      "type": "string"
+    },
+    "package": {
+      "type": "string"
+    },
+    "installCommand": {
+      "type": "string"
+    },
+    "preprint": {
+      "type": "string"
+    },
+    "paper": {
+      "type": "string"
+    },
+    "writeUp": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "api::blog-post.blog-post"
     }
   }
 }
