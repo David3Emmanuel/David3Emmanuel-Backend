@@ -15,7 +15,9 @@ export interface EmailBlock {
   heading: string
   paragraphs?: string[]
   facts?: Array<{ label: string; value: string }>
+  bullets?: string[]
   cta?: { label: string; url: string }
+  links?: Array<{ label: string; url: string }>
   secondaryLink?: { label: string; url: string }
   imageUrl?: string
   footerNote?: string
@@ -39,7 +41,26 @@ export function renderEmail(block: EmailBlock): { html: string; text: string } {
               `<tr>
                 <td style="padding:4px 0;font-family:Helvetica,Arial,sans-serif;font-size:13px;color:#6b7280;width:140px;">${esc(fact.label)}</td>
                 <td style="padding:4px 0;font-family:Helvetica,Arial,sans-serif;font-size:13px;color:#111827;">${esc(fact.value)}</td>
-              </tr>`
+              </tr>`,
+          )
+          .join('')}
+      </table>`
+    : ''
+
+  const bullets = (block.bullets ?? []).filter(Boolean)
+  const bulletsHtml = bullets.length
+    ? `<ul style="margin:0 0 24px 0;padding:0 0 0 20px;font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#374151;">
+        ${bullets.map((bullet) => `<li style="margin:0 0 8px 0;">${esc(bullet)}</li>`).join('')}
+      </ul>`
+    : ''
+
+  const links = block.links ?? []
+  const linksHtml = links.length
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px 0;">
+        ${links
+          .map(
+            (link) =>
+              `<tr><td style="padding:4px 0;font-family:Helvetica,Arial,sans-serif;font-size:15px;"><a href="${esc(link.url)}" style="color:#2563eb;font-weight:bold;text-decoration:underline;">${esc(link.label)}</a></td></tr>`,
           )
           .join('')}
       </table>`
@@ -73,7 +94,7 @@ export function renderEmail(block: EmailBlock): { html: string; text: string } {
 
   const site = block.siteUrl
     ? `<a href="${esc(block.siteUrl)}" style="color:#6b7280;text-decoration:underline;">${esc(
-        block.siteUrl.replace(/^https?:\/\//, '')
+        block.siteUrl.replace(/^https?:\/\//, ''),
       )}</a>`
     : ''
 
@@ -120,11 +141,13 @@ export function renderEmail(block: EmailBlock): { html: string; text: string } {
                   ${paragraphs
                     .map(
                       (paragraph) =>
-                        `<tr><td style="padding:0 0 16px 0;font-family:Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:#374151;">${esc(paragraph)}</td></tr>`
+                        `<tr><td style="padding:0 0 16px 0;font-family:Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:#374151;">${esc(paragraph)}</td></tr>`,
                     )
                     .join('')}
                   ${factsHtml ? `<tr><td>${factsHtml}</td></tr>` : ''}
+                  ${bulletsHtml ? `<tr><td>${bulletsHtml}</td></tr>` : ''}
                   ${ctaHtml ? `<tr><td>${ctaHtml}</td></tr>` : ''}
+                  ${linksHtml ? `<tr><td>${linksHtml}</td></tr>` : ''}
                   ${secondaryHtml ? `<tr><td>${secondaryHtml}</td></tr>` : ''}
                 </table>
               </td>
@@ -150,9 +173,15 @@ export function renderEmail(block: EmailBlock): { html: string; text: string } {
     block.heading,
     '',
     ...paragraphs,
-    ...(facts.length ? ['', ...facts.map((fact) => `${fact.label}: ${fact.value}`)] : []),
+    ...(facts.length
+      ? ['', ...facts.map((fact) => `${fact.label}: ${fact.value}`)]
+      : []),
+    ...(bullets.length ? ['', ...bullets.map((bullet) => `- ${bullet}`)] : []),
     ...(block.cta ? ['', `${block.cta.label}: ${block.cta.url}`] : []),
-    ...(block.secondaryLink ? [`${block.secondaryLink.label}: ${block.secondaryLink.url}`] : []),
+    ...links.map((link) => `${link.label}: ${link.url}`),
+    ...(block.secondaryLink
+      ? [`${block.secondaryLink.label}: ${block.secondaryLink.url}`]
+      : []),
     '',
     block.footerNote ?? '',
     ...(block.unsubscribeUrl ? [`Unsubscribe: ${block.unsubscribeUrl}`] : []),
